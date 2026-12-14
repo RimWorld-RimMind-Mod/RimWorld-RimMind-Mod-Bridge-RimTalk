@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using RimMind.Application.Common.Interfaces.Context;
 using RimMind.Application.Common.Interfaces.Extension;
+using RimMind.Application.Common.Models.Context;
 using RimMind.Application.Features.Bridges;
 using RimMind.Bridge.RimTalk.Bridge;
 using RimMind.Bridge.RimTalk.Detection;
@@ -278,7 +279,7 @@ namespace RimMind.Bridge.RimTalk.Tests.Contracts
                         RimMindAPI.Providers.PawnCalls,
                         call => Assert.Same(pawn, call.Pawn));
                     Assert.Equal(
-                        new[] { "memory.narrator_brief" },
+                        new[] { "storyteller.state_brief" },
                         RimMindAPI.Providers.StaticCalls);
 
                     FakePromptEntry prompt = Assert.Single(FakeRimTalkPromptAPI.PromptEntries);
@@ -471,10 +472,11 @@ namespace RimMind.Bridge.RimTalk.Tests.Contracts
                         new[] { "Mood" },
                         FakeRimTalkPromptAPI.PawnHooks.Select(hook => hook.Category));
                 }),
-                ("context pull bridge formats header newline, prioritizes recency, and disables on bad tuple shape", () =>
+                ("context pull bridge formats header newline, prioritizes recency, sets explicit scenario weights, supports ITuple/named contracts, and disables on bad shape", () =>
                 {
                     PrepareBridgeHarness();
                     RimMindAPI.Context.ContextKeys.Clear();
+                    RimMindAPI.Context.RelevanceTable.Clear();
                     RimMindPawnLookup.KnownPawns.Clear();
                     FakeTalkHistory.Histories.Clear();
                     ContextPullBridge.ConfigureTypesForTesting(typeof(FakeTalkHistory));
@@ -487,10 +489,11 @@ namespace RimMind.Bridge.RimTalk.Tests.Contracts
                     RimMindPawnLookup.KnownPawns.Add(targetPawn);
                     RimMindPawnLookup.KnownPawns.Add(otherPawn);
 
+                    // Mix typed ValueTuple (ITuple fast path), named contract DTO, and legacy Item1/Item2
                     FakeTalkHistory.Histories[targetPawn] = new ArrayList
                     {
-                        new FakeTalkMessage { Item1 = FakeTalkRole.User, Item2 = "Alice older line", Tick = 100 },
-                        new FakeTalkMessage { Item1 = FakeTalkRole.AI, Item2 = "Alice newest line", Tick = 300 }
+                        (FakeTalkRole.User, "Alice older line", 100L),
+                        new FakeNamedTalkMessage { Role = FakeTalkRole.AI, Message = "Alice newest line", Tick = 300 }
                     };
                     FakeTalkHistory.Histories[otherPawn] = new ArrayList
                     {
@@ -502,6 +505,13 @@ namespace RimMind.Bridge.RimTalk.Tests.Contracts
                     Assert.True(pullBridge.IsRegistered);
                     var def = Assert.Single(RimMindAPI.Context.ContextKeys.Definitions);
                     Assert.Equal("RimMindBridgeRimTalk", def.OwnerMod);
+
+                    // Explicit scenario relevance prevents rimtalk_history bleeding into unrelated scenarios
+                    Assert.Equal(0.85f, RimMindAPI.Context.RelevanceTable.GetRelevance(ScenarioIds.Dialogue, ContextPullBridge.RimTalkHistoryKey), 2);
+                    Assert.Equal(0.80f, RimMindAPI.Context.RelevanceTable.GetRelevance(ScenarioIds.CrisisDialogue, ContextPullBridge.RimTalkHistoryKey), 2);
+                    Assert.Equal(0.05f, RimMindAPI.Context.RelevanceTable.GetRelevance(ScenarioIds.Storyteller, ContextPullBridge.RimTalkHistoryKey), 2);
+                    Assert.Equal(0.10f, RimMindAPI.Context.RelevanceTable.GetRelevance(ScenarioIds.Memory, ContextPullBridge.RimTalkHistoryKey), 2);
+
                     string? text = def.Provider(
                         new ProviderContext("dialogue", "trace") { PawnId = 10 },
                         CancellationToken.None).GetAwaiter().GetResult();
@@ -521,7 +531,7 @@ namespace RimMind.Bridge.RimTalk.Tests.Contracts
                         CancellationToken.None).GetAwaiter().GetResult());
                     targetPawn.Dead = false;
 
-                    // Structural tuple mismatch logs once and disables provider
+                    // Structural contract mismatch logs once and disables provider
                     Log.Reset();
                     FakeTalkHistory.Histories[targetPawn] = new ArrayList { new object() };
                     Assert.Null(def.Provider(
@@ -531,6 +541,11 @@ namespace RimMind.Bridge.RimTalk.Tests.Contracts
                         new ProviderContext("dialogue", "trace") { PawnId = 10 },
                         CancellationToken.None).GetAwaiter().GetResult());
                     Assert.Single(Log.Warnings);
+
+                    // Unregister cleans up both context key and scenario relevance weights
+                    pullBridge.Unregister();
+                    Assert.Empty(RimMindAPI.Context.ContextKeys.Definitions);
+                    Assert.Equal(0.5f, RimMindAPI.Context.RelevanceTable.GetRelevance(ScenarioIds.Storyteller, ContextPullBridge.RimTalkHistoryKey), 2);
 
                     // Missing TalkHistory type leaves IsRegistered false
                     RimMindAPI.Context.ContextKeys.Clear();
@@ -597,7 +612,7 @@ namespace RimMind.Bridge.RimTalk.Tests.Contracts
             RimMindAPI.Providers.SetPawn("personality.ai_narrative", "Reflective");
             RimMindAPI.Providers.SetPawn("personality.shaping_history", "Became more patient");
             RimMindAPI.Providers.SetPawn("memory.pawn_brief", "Remembered a rescue");
-            RimMindAPI.Providers.SetStatic("memory.narrator_brief", "A cold snap approaches");
+            RimMindAPI.Providers.SetStatic("storyteller.state_brief", "A cold snap approaches");
             RimMindAPI.Providers.SetPawn("advisor.history_brief", "Accepted shelter advice");
         }
 
@@ -705,6 +720,13 @@ namespace RimMind.Bridge.RimTalk.Tests.Contracts
             public object? Item1;
             public string? Item2;
             public long Tick;
+        }
+
+        private sealed class FakeNamedTalkMessage
+        {
+            public object? Role { get; set; }
+            public string? Message { get; set; }
+            public long Tick { get; set; }
         }
 
         private sealed class BridgeModuleProbe : IBridgeModule

@@ -7,10 +7,10 @@ namespace RimMind.Bridge.RimTalk.Bridge
 {
     public sealed class ContextPushBridge : IBridgeModule
     {
-        private const string ModId = "RimMind.Bridge.RimTalk.Push";
+        private const string RimTalkSourceModId = "RimMind.Bridge.RimTalk.Push";
 
         public string Id => "context_push";
-        public string OwnerModId => "RimMindBridgeRimTalk";
+        public string OwnerModId => RimTalkBridgeCoordinator.OwnerModId;
         public bool IsRegistered { get; private set; }
 
         public void Register()
@@ -47,7 +47,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
         private void RegisterPersonalityVariable()
         {
             RimTalkApiShim.RegisterPawnVariable(
-                ModId,
+                RimTalkSourceModId,
                 "rimmind_personality",
                 pawn =>
                 {
@@ -92,10 +92,10 @@ namespace RimMind.Bridge.RimTalk.Bridge
         private void RegisterStorytellerVariable()
         {
             RimTalkApiShim.RegisterEnvironmentVariable(
-                ModId,
+                RimTalkSourceModId,
                 "rimmind_storyteller",
                 map => RimMindProviderReader.GetStatic(
-                    RimMindProviderReader.NarratorMemoryBrief),
+                    RimMindProviderReader.StorytellerStateBrief),
                 "RimMind storyteller state",
                 80
             );
@@ -104,7 +104,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
         private void RegisterMemoryVariable()
         {
             RimTalkApiShim.RegisterPawnVariable(
-                ModId,
+                RimTalkSourceModId,
                 "rimmind_memory",
                 pawn => RimMindProviderReader.GetPawn(
                     RimMindProviderReader.PawnMemoryBrief,
@@ -117,7 +117,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
         private void RegisterShapingVariable()
         {
             RimTalkApiShim.RegisterPawnVariable(
-                ModId,
+                RimTalkSourceModId,
                 "rimmind_shaping",
                 pawn => RimMindProviderReader.GetPawn(
                     RimMindProviderReader.PersonalityShaping,
@@ -130,7 +130,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
         private void RegisterAdvisorLogVariable()
         {
             RimTalkApiShim.RegisterPawnVariable(
-                ModId,
+                RimTalkSourceModId,
                 "rimmind_advisor_log",
                 pawn => RimMindProviderReader.GetPawn(
                     RimMindProviderReader.AdvisorHistoryBrief,
@@ -149,14 +149,14 @@ namespace RimMind.Bridge.RimTalk.Bridge
                 content: plan.PromptContent,
                 roleName: "System",
                 positionName: "Relative",
-                sourceModId: ModId
+                sourceModId: RimTalkSourceModId
             );
         }
 
         public void Unregister()
         {
             if (!IsRegistered) return;
-            RimTalkApiShim.Cleanup(ModId);
+            RimTalkApiShim.Cleanup(RimTalkSourceModId);
             IsRegistered = false;
         }
     }

@@ -14,7 +14,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
         internal const string PersonalityNarrative = "personality.ai_narrative";
         internal const string PersonalityShaping = "personality.shaping_history";
         internal const string PawnMemoryBrief = "memory.pawn_brief";
-        internal const string NarratorMemoryBrief = "memory.narrator_brief";
+        internal const string StorytellerStateBrief = "storyteller.state_brief";
         internal const string AdvisorHistoryBrief = "advisor.history_brief";
 
         private static readonly ConcurrentDictionary<string, byte> WarnedCategories =

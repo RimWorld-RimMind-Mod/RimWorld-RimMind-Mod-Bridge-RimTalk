@@ -6,10 +6,10 @@ namespace RimMind.Bridge.RimTalk.Bridge
 {
     public sealed class PersonaPushBridge : IBridgeModule
     {
-        private const string ModId = "RimMind.Bridge.RimTalk.Persona";
+        private const string RimTalkSourceModId = "RimMind.Bridge.RimTalk.Persona";
 
         public string Id => "persona_push";
-        public string OwnerModId => "RimMindBridgeRimTalk";
+        public string OwnerModId => RimTalkBridgeCoordinator.OwnerModId;
         public bool IsRegistered { get; private set; }
 
         public void Register()
@@ -31,7 +31,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
         private void RegisterPersonaVariables()
         {
             RimTalkApiShim.RegisterPawnVariable(
-                ModId,
+                RimTalkSourceModId,
                 "rimmind_persona_desc",
                 pawn => RimMindProviderReader.GetPawn(
                     RimMindProviderReader.PersonalityDescription,
@@ -41,7 +41,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
             );
 
             RimTalkApiShim.RegisterPawnVariable(
-                ModId,
+                RimTalkSourceModId,
                 "rimmind_persona_work",
                 pawn => RimMindProviderReader.GetPawn(
                     RimMindProviderReader.PersonalityWorkTendencies,
@@ -51,7 +51,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
             );
 
             RimTalkApiShim.RegisterPawnVariable(
-                ModId,
+                RimTalkSourceModId,
                 "rimmind_persona_social",
                 pawn => RimMindProviderReader.GetPawn(
                     RimMindProviderReader.PersonalitySocialTendencies,
@@ -61,7 +61,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
             );
 
             RimTalkApiShim.RegisterPawnVariable(
-                ModId,
+                RimTalkSourceModId,
                 "rimmind_persona_narrative",
                 pawn => RimMindProviderReader.GetPawn(
                     RimMindProviderReader.PersonalityNarrative,
@@ -78,7 +78,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
             if (settings.injectPersonaToTraits)
             {
                 RimTalkApiShim.RegisterPawnHook(
-                    ModId,
+                    RimTalkSourceModId,
                     "Traits",
                     "Append",
                     (pawn, existing) =>
@@ -103,7 +103,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
             if (settings.injectPersonaToMood)
             {
                 RimTalkApiShim.RegisterPawnHook(
-                    ModId,
+                    RimTalkSourceModId,
                     "Mood",
                     "Append",
                     (pawn, existing) =>
@@ -124,7 +124,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
         public void Unregister()
         {
             if (!IsRegistered) return;
-            RimTalkApiShim.Cleanup(ModId);
+            RimTalkApiShim.Cleanup(RimTalkSourceModId);
             IsRegistered = false;
         }
     }

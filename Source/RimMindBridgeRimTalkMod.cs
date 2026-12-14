@@ -9,19 +9,10 @@ namespace RimMind.Bridge.RimTalk
 {
     public class RimMindBridgeRimTalkMod : RimMindSubmodBase<BridgeRimTalkSettings>
     {
-        public static new BridgeRimTalkSettings Settings = null!;
-
         public RimMindBridgeRimTalkMod(ModContentPack content) : base(content)
         {
-            Settings = base.Settings;
-
             RimMindAPI.Ext.Get<ISettingsTab>().Register(new RimTalkSettingsTab());
             RimTalkBridgeCoordinator.Register();
-        }
-
-        public override void DoSettingsWindowContents(UnityEngine.Rect rect)
-        {
-            BridgeRimTalkSettings.DrawSettingsContent(rect);
         }
     }
 }

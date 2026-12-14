@@ -4,6 +4,7 @@ using System.Linq;
 using RimMind.Application.Common.Interfaces.Context;
 using RimMind.Application.Common.Interfaces.Extension;
 using RimMind.Application.Features.Bridges;
+using RimMind.Application.Features.Context;
 using RimMind.Domain.ValueObjects;
 
 namespace Verse
@@ -203,6 +204,7 @@ namespace RimMind.Presentation.Api
         public static class Context
         {
             public static StubContextKeyRegistry ContextKeys { get; } = new StubContextKeyRegistry();
+            public static RelevanceTableImpl RelevanceTable { get; } = new RelevanceTableImpl();
         }
 
         public sealed class StubContextKeyRegistry
