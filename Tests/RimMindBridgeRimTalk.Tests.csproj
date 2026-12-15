@@ -5,6 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>RimMind.Bridge.RimTalk.Tests</RootNamespace>
     <AssemblyName>RimMindBridgeRimTalk.Tests</AssemblyName>
+    <LangVersion>10.0</LangVersion>
     <Nullable>enable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
