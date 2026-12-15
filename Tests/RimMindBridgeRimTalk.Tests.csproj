@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>RimMind.Bridge.RimTalk.Tests</RootNamespace>
     <AssemblyName>RimMindBridgeRimTalk.Tests</AssemblyName>
-    <LangVersion>9.0</LangVersion>
+    <LangVersion>10.0</LangVersion>
     <Nullable>enable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
@@ -22,6 +22,7 @@
     <Compile Include="..\..\RimMind-Core\TestSupport\ContractCaseRunner.cs"
              Link="Support\ContractCaseRunner.cs" />
     <Compile Include="../Source/Bridge/ContextPullBridge.cs" />
+    <Compile Include="../Source/Bridge/RimTalkHistoryAdapter.cs" />
     <Compile Include="../Source/Bridge/ContextPushBridge.cs" />
     <Compile Include="../Source/Bridge/PersonaPushBridge.cs" />
     <Compile Include="../Source/Bridge/RimTalkBridgeCoordinator.cs" />

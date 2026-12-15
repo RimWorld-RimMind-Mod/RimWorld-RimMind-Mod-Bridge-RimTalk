@@ -1,12 +1,12 @@
 using System;
 using System.Collections;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
 using RimMind.Application.Common.Interfaces.Context;
 using RimMind.Application.Common.Interfaces.Extension;
+using RimMind.Application.Common.Models.Context;
 using RimMind.Application.Features.Bridges;
 using RimMind.Bridge.RimTalk.Detection;
 using RimMind.Bridge.RimTalk.Settings;
@@ -18,26 +18,39 @@ namespace RimMind.Bridge.RimTalk.Bridge
 {
     public sealed class ContextPullBridge : IBridgeModule
     {
-        private const string ModId = "RimMindBridgeRimTalk";
+        public const string RimTalkHistoryKey = "rimtalk_history";
         private const string TalkHistoryTypeName = "RimTalk.Data.TalkHistory";
         private const string GetMessageHistoryMethodName = "GetMessageHistory";
         private const int MaxHistoryMessages = 6;
 
+        internal static readonly IReadOnlyDictionary<string, float> ScenarioRelevanceWeights =
+            new Dictionary<string, float>(StringComparer.Ordinal)
+            {
+                [ScenarioIds.Dialogue] = 0.85f,
+                [ScenarioIds.CrisisDialogue] = 0.80f,
+                [ScenarioIds.Personality] = 0.55f,
+                [ScenarioIds.Decision] = 0.30f,
+                [ScenarioIds.AgentDecision] = 0.30f,
+                [ScenarioIds.AdvisorDecision] = 0.35f,
+                [ScenarioIds.Memory] = 0.10f,
+                [ScenarioIds.Storyteller] = 0.05f
+            };
+
         internal static readonly ReflectionAccessor Accessor =
             RimMindAPI.Bridges.CreateReflectionAccessor("[RimMind-Bridge-RimTalk]");
 
-        private static readonly ConcurrentDictionary<Type, MessageAccessors> _accessorCache =
-            new ConcurrentDictionary<Type, MessageAccessors>();
+        private static readonly RimTalkHistoryAdapter HistoryAdapter =
+            new RimTalkHistoryAdapter(Accessor);
 
         public string Id => "context_pull";
-        public string OwnerModId => ModId;
+        public string OwnerModId => RimTalkBridgeCoordinator.OwnerModId;
         public bool IsRegistered { get; private set; }
 
         internal static void ConfigureTypesForTesting(Type? talkHistoryType)
         {
             Accessor.ResetForTesting();
             Accessor.SetCachedType(TalkHistoryTypeName, talkHistoryType);
-            _accessorCache.Clear();
+            HistoryAdapter.ClearCache();
         }
 
         public void Register()
@@ -63,7 +76,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
                 return false;
             }
             RimMindAPI.Context.ContextKeys.Register(new ContextProviderDef(
-                "rimtalk_history", ContextLayer.L4_History, 0.5f,
+                RimTalkHistoryKey, ContextLayer.L4_History, 0.5f,
                 async (ctx, ct) =>
                 {
                     if (ctx.PawnId <= 0 || Accessor.IsStructurallyDisabled) return null;
@@ -73,7 +86,12 @@ namespace RimMind.Bridge.RimTalk.Bridge
                         if (!RimMindPawnLookup.IsActiveSpawnedColonist(pawn)) return null;
                         return BuildRimTalkHistoryContext(pawn!);
                     }, null, ct: ct).ConfigureAwait(false);
-                }, ModId, stalenessTicks: 3000)); // RimTalk history changes are external (no bus event): staleness only
+                }, OwnerModId, stalenessTicks: 3000)); // RimTalk history changes are external (no bus event): staleness only
+
+            foreach (var kvp in ScenarioRelevanceWeights)
+            {
+                RimMindAPI.Context.RelevanceTable.Register(kvp.Key, RimTalkHistoryKey, kvp.Value);
+            }
             return true;
         }
 
@@ -121,16 +139,14 @@ namespace RimMind.Bridge.RimTalk.Bridge
                         var msg = messages[mIdx];
                         if (msg == null) continue;
 
-                        var accessors = _accessorCache.GetOrAdd(msg.GetType(), static t => MessageAccessors.Resolve(t));
-                        if (!accessors.IsValid)
+                        if (!HistoryAdapter.TryReadMessage(msg, out var entry))
                         {
                             Accessor.MarkStructuralFailure(
-                                "ContextPullBridge: RimTalk message tuple fields not found; disabling RimTalk history pull.");
+                                "ContextPullBridge: RimTalk message contract mismatch (expected named Role/Message members, ITuple, or Item1/Item2); disabling RimTalk history pull.");
                             return null;
                         }
 
-                        var roleValue = accessors.GetRole(msg);
-                        var content = accessors.GetMessage(msg)?.ToString() ?? "";
+                        string content = entry.Content;
                         if (string.IsNullOrEmpty(content)) continue;
 
                         bool isRelevant = isSelf
@@ -142,13 +158,10 @@ namespace RimMind.Bridge.RimTalk.Bridge
 
                         if (!isRelevant) continue;
 
-                        string roleLabel = FormatRoleLabel(roleValue);
-                        long? tick = accessors.TryGetTick(msg);
-
                         candidates.Add(new RelevantMessageCandidate(
-                            roleLabel,
+                            entry.RoleLabel,
                             content,
-                            tick,
+                            entry.Tick,
                             distanceFromTail,
                             isSelf,
                             cIdx,
@@ -194,16 +207,14 @@ namespace RimMind.Bridge.RimTalk.Bridge
             }
         }
 
-        private static string FormatRoleLabel(object? roleValue)
-        {
-            string? label = roleValue?.ToString();
-            return string.IsNullOrWhiteSpace(label) ? "?" : label!;
-        }
-
         public void Unregister()
         {
             if (!IsRegistered) return;
-            RimMindAPI.Context.ContextKeys.Unregister("rimtalk_history");
+            RimMindAPI.Context.ContextKeys.Unregister(RimTalkHistoryKey);
+            foreach (var scenarioId in ScenarioRelevanceWeights.Keys)
+            {
+                RimMindAPI.Context.RelevanceTable.Unregister(scenarioId, RimTalkHistoryKey);
+            }
             Accessor.ResetStructuralFailure();
             IsRegistered = false;
         }
@@ -235,69 +246,6 @@ namespace RimMind.Bridge.RimTalk.Bridge
             public bool IsSelf { get; }
             public int ColonistOrder { get; }
             public int MessageIndex { get; }
-        }
-
-        private sealed class MessageAccessors
-        {
-            private readonly FieldInfo? _roleField;
-            private readonly PropertyInfo? _roleProp;
-            private readonly FieldInfo? _msgField;
-            private readonly PropertyInfo? _msgProp;
-            private readonly FieldInfo? _tickField;
-            private readonly PropertyInfo? _tickProp;
-
-            private MessageAccessors(
-                FieldInfo? roleField,
-                PropertyInfo? roleProp,
-                FieldInfo? msgField,
-                PropertyInfo? msgProp,
-                FieldInfo? tickField,
-                PropertyInfo? tickProp)
-            {
-                _roleField = roleField;
-                _roleProp = roleProp;
-                _msgField = msgField;
-                _msgProp = msgProp;
-                _tickField = tickField;
-                _tickProp = tickProp;
-            }
-
-            public bool IsValid => (_roleField != null || _roleProp != null) && (_msgField != null || _msgProp != null);
-
-            public static MessageAccessors Resolve(Type type)
-            {
-                const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
-                var roleField = Accessor.GetCachedField(type, "Item1", flags, warnIfMissing: false);
-                var roleProp = roleField == null ? Accessor.GetCachedProperty(type, "Item1", flags, warnIfMissing: false) : null;
-                var msgField = Accessor.GetCachedField(type, "Item2", flags, warnIfMissing: false);
-                var msgProp = msgField == null ? Accessor.GetCachedProperty(type, "Item2", flags, warnIfMissing: false) : null;
-
-                var tickField = Accessor.GetCachedField(type, "Item3", flags, warnIfMissing: false)
-                    ?? Accessor.GetCachedField(type, "Tick", flags, warnIfMissing: false)
-                    ?? Accessor.GetCachedField(type, "tick", flags, warnIfMissing: false)
-                    ?? Accessor.GetCachedField(type, "Timestamp", flags, warnIfMissing: false);
-                var tickProp = tickField == null
-                    ? (Accessor.GetCachedProperty(type, "Item3", flags, warnIfMissing: false)
-                        ?? Accessor.GetCachedProperty(type, "Tick", flags, warnIfMissing: false)
-                        ?? Accessor.GetCachedProperty(type, "Timestamp", flags, warnIfMissing: false))
-                    : null;
-
-                return new MessageAccessors(roleField, roleProp, msgField, msgProp, tickField, tickProp);
-            }
-
-            public object? GetRole(object instance)
-                => _roleField != null ? _roleField.GetValue(instance) : _roleProp?.GetValue(instance);
-
-            public object? GetMessage(object instance)
-                => _msgField != null ? _msgField.GetValue(instance) : _msgProp?.GetValue(instance);
-
-            public long? TryGetTick(object instance)
-            {
-                object? raw = _tickField != null ? _tickField.GetValue(instance) : _tickProp?.GetValue(instance);
-                if (raw is int i) return i;
-                if (raw is long l) return l;
-                return null;
-            }
         }
     }
 }

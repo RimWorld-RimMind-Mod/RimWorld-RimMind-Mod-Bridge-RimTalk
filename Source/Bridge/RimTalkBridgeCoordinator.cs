@@ -14,6 +14,8 @@ namespace RimMind.Bridge.RimTalk.Bridge
     /// </summary>
     public static class RimTalkBridgeCoordinator
     {
+        public const string OwnerModId = "RimMindBridgeRimTalk";
+
         private static List<IBridgeModule>? _modules;
         private static List<ISkipCheck>? _gates;
         private static ExternalModBridgeCoordinator? _coordinator;
