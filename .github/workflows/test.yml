@@ -10,6 +10,7 @@ on:
       - 'IntegrationTests/**'
       - 'ArchTests/**'
       - 'About/**'
+      - 'docs/**'
       - 'AGENTS.md'
       - 'CLAUDE.md'
       - 'README*.md'
@@ -22,12 +23,19 @@ on:
       - 'IntegrationTests/**'
       - 'ArchTests/**'
       - 'About/**'
+      - 'docs/**'
       - 'AGENTS.md'
       - 'CLAUDE.md'
       - 'README*.md'
       - '.github/workflows/test.yml'
 
+permissions:
+  contents: read
+
 jobs:
   test:
     uses: RimWorld-RimMind-Mod/Workflows/.github/workflows/test.yml@main
     secrets: inherit
+
+  doc-hygiene:
+    uses: RimWorld-RimMind-Mod/Workflows/.github/workflows/doc-hygiene.yml@main
