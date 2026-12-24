@@ -13,13 +13,12 @@ namespace RimMind.Bridge.RimTalk.Bridge
             if (!RimTalkDetector.IsRimTalkActive) return false;
 
             var settings = BridgeRimTalkSettings.Get();
-            if (!settings.enableDialogueGate) return false;
 
             return triggerType switch
             {
-                DialogueTriggerKinds.Chitchat => settings.skipChitchat,
-                DialogueTriggerKinds.Auto => settings.skipAutoDialogue,
-                DialogueTriggerKinds.PlayerInput => settings.skipPlayerDialogue && !settings.forceRimMindPlayerDialogue,
+                DialogueTriggerKinds.Chitchat => settings.ShouldGateChitchat,
+                DialogueTriggerKinds.Auto => settings.ShouldGateAutoDialogue,
+                DialogueTriggerKinds.PlayerInput => settings.ShouldGatePlayerDialogue,
                 _ => false
             };
         }
@@ -28,10 +27,7 @@ namespace RimMind.Bridge.RimTalk.Bridge
         {
             if (!RimTalkDetector.IsRimTalkActive) return false;
 
-            var settings = BridgeRimTalkSettings.Get();
-            if (!settings.enableDialogueGate) return false;
-
-            return settings.skipPlayerDialogue && !settings.forceRimMindPlayerDialogue;
+            return BridgeRimTalkSettings.Get().ShouldGatePlayerDialogue;
         }
     }
 }

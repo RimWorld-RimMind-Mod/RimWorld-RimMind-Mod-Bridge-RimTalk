@@ -1,6 +1,6 @@
 # AGENTS.md — RimMind-Bridge-RimTalk
 
-Shared build, boundary, and verification rules live in `../AGENTS.md`.
+**Superproject & Ledger Check**: Directory-based rule loaders stop at `.git`. Before cross-repo integration, shared-boundary changes, or release work, run `git rev-parse --show-superproject-working-tree` to locate the umbrella workspace and read its `AGENTS.md` and `docs/README.md` (decision & doc ledger). In a standalone clone (empty output), treat this `AGENTS.md`, `README.md`, and `Tests/README.md` as self-contained (building requires a sibling `../RimMind-Core` checkout).
 
 ## Module Role & Architecture
 
@@ -8,7 +8,7 @@ Zero-compile-dependency bridge between RimMind and third-party RimTalk: dialogue
 
 - **Entry**: `Source/RimMindBridgeRimTalkMod.cs` (`RimMindSubmodBase<BridgeRimTalkSettings>`, `RimTalkBridgeCoordinator.OwnerModId = "RimMindBridgeRimTalk"`). Zero `[HarmonyPatch]` classes.
 - **Coordinator**: `Source/Bridge/RimTalkBridgeCoordinator.cs` delegates symmetric Register/Unregister of `IBridgeModule`s and `ISkipCheck` gates to `RimMindAPI.Bridges.CreateCoordinator`.
-- **Dialogue Gate**: `Source/Bridge/DialogueGate.cs`, `Source/Extensions/RimTalkDialogueSkipCheck.cs`, `RimTalkFloatMenuSkipCheck.cs`.
+- **Dialogue Gate**: `Source/Bridge/DialogueGate.cs`, `Source/Extensions/RimTalkDialogueSkipCheck.cs`, `RimTalkFloatMenuSkipCheck.cs` reading `BridgeRimTalkSettings` cohesive policy properties (`ShouldGateChitchat`, `ShouldGateAutoDialogue`, `ShouldGatePlayerDialogue`).
 - **Context Push (RimMind -> RimTalk)**:
   - `Source/Bridge/ContextPushBridge.cs` (`RimTalkSourceModId = "RimMind.Bridge.RimTalk.Push"`): registers `rimmind_personality`, `rimmind_storyteller` (reads `storyteller.state_brief`), `rimmind_memory`, `rimmind_shaping`, `rimmind_advisor_log` + `RimMind Context` prompt entry.
   - `Source/Bridge/PersonaPushBridge.cs` (`RimTalkSourceModId = "RimMind.Bridge.RimTalk.Persona"`): fine-grained persona variables + optional Traits/Mood hooks.
@@ -28,6 +28,6 @@ Zero-compile-dependency bridge between RimMind and third-party RimTalk: dialogue
 ## Verification
 
 ```bash
-dotnet test RimMind-Bridge-RimTalk/Tests/RimMindBridgeRimTalk.Tests.csproj -c Release -m:2 /p:BuildInParallel=false
-dotnet build RimMind-Bridge-RimTalk/Source/RimMindBridgeRimTalk.csproj -c Release -m:2 /p:BuildInParallel=false
+dotnet test Tests/RimMindBridgeRimTalk.Tests.csproj -c Release -m:2 /p:BuildInParallel=false
+dotnet build Source/RimMindBridgeRimTalk.csproj -c Release -m:2 /p:BuildInParallel=false
 ```

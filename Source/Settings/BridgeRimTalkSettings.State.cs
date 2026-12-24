@@ -20,6 +20,16 @@ namespace RimMind.Bridge.RimTalk.Settings
         public bool enableContextPull = true;
         public bool pullRimTalkHistory = true;
 
+        /// <summary>Effective chitchat gating decision.</summary>
+        public bool ShouldGateChitchat => enableDialogueGate && skipChitchat;
+
+        /// <summary>Effective auto-dialogue gating decision.</summary>
+        public bool ShouldGateAutoDialogue => enableDialogueGate && skipAutoDialogue;
+
+        /// <summary>Effective player-dialogue and float-menu gating decision.</summary>
+        public bool ShouldGatePlayerDialogue =>
+            enableDialogueGate && skipPlayerDialogue && !forceRimMindPlayerDialogue;
+
         private static BridgeRimTalkSettings? _instance;
 
         public BridgeRimTalkSettings()
