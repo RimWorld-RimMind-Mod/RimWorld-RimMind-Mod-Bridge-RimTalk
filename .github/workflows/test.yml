@@ -9,6 +9,10 @@ on:
       - 'Tests/**'
       - 'IntegrationTests/**'
       - 'ArchTests/**'
+      - 'About/**'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - 'README*.md'
       - '.github/workflows/test.yml'
   pull_request:
     branches: [main, master]
@@ -17,6 +21,10 @@ on:
       - 'Tests/**'
       - 'IntegrationTests/**'
       - 'ArchTests/**'
+      - 'About/**'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - 'README*.md'
       - '.github/workflows/test.yml'
 
 jobs:

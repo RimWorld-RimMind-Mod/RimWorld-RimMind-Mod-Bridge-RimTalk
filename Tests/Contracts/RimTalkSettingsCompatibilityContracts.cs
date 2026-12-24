@@ -55,6 +55,28 @@ namespace RimMind.Bridge.RimTalk.Tests.Contracts
                     Assert.True(settings.enableContextPull);
                     Assert.True(settings.pullRimTalkHistory);
                 }),
+                ("cohesive ShouldGate properties reflect master switch, per-trigger flags, and player override", () =>
+                {
+                    BridgeRimTalkSettings.ResetForTesting();
+                    var settings = BridgeRimTalkSettings.Get();
+
+                    Assert.True(settings.ShouldGateChitchat);
+                    Assert.True(settings.ShouldGateAutoDialogue);
+                    Assert.True(settings.ShouldGatePlayerDialogue);
+
+                    settings.skipChitchat = false;
+                    Assert.False(settings.ShouldGateChitchat);
+                    Assert.True(settings.ShouldGateAutoDialogue);
+
+                    settings.forceRimMindPlayerDialogue = true;
+                    Assert.False(settings.ShouldGatePlayerDialogue);
+
+                    settings.ApplyDefaults();
+                    settings.enableDialogueGate = false;
+                    Assert.False(settings.ShouldGateChitchat);
+                    Assert.False(settings.ShouldGateAutoDialogue);
+                    Assert.False(settings.ShouldGatePlayerDialogue);
+                }),
                 ("context push plan exposes only enabled variables", () =>
                 {
                     BridgeRimTalkSettings.ResetForTesting();

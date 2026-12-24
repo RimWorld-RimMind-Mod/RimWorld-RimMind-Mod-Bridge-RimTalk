@@ -10,5 +10,5 @@ Active contract suites live in `Contracts/*.cs` (6 xUnit Facts total):
 ## Run
 
 ```powershell
-dotnet test RimMind-Bridge-RimTalk/Tests/RimMindBridgeRimTalk.Tests.csproj -c Release
+dotnet test Tests/RimMindBridgeRimTalk.Tests.csproj -c Release
 ```
